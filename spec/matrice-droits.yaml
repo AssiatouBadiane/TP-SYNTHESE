@@ -1,0 +1,21 @@
+groupes:
+  - glsi
+  - direction
+
+utilisateurs:
+  bouki:
+    groupes: [glsi]
+  toto:
+    groupes: [glsi]
+  dg:
+    groupes: [glsi, direction]
+
+partages:
+  projets:
+    chemin: /srv/samba/projets
+    droits:
+      glsi: ecriture
+  direction:
+    chemin: /srv/samba/direction
+    droits:
+      direction: ecriture
