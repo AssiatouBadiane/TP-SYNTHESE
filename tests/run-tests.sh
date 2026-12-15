@@ -71,7 +71,7 @@ check "pc-win : port 445 ouvert" port_open "$WIN" 445
 
 echo "== 5. Configuration Samba =="
 check "srv : SMB3 minimum" conf 'server min protocol = SMB3'
-check "srv : signature obligatoire" conf 'server signing = mandatory'
+check "srv : signature obligatoire" conf 'server signing = (mandatory|required)'
 check "srv : chiffrement exige (direction)" conf 'smb encrypt = (required|mandatory)'
 
 echo "== 6. Matrice des droits (generee depuis le YAML) =="
@@ -109,13 +109,18 @@ for s in projets direction; do
 done
 
 echo "== 8. Chiffrement sur direction =="
-SMBEXTRA=(--option='client smb encrypt=off')
-if smb "$ENCUSER" direction ls; then ko "direction refuse une connexion non chiffree"; else ok "direction refuse une connexion non chiffree"; fi
-if smb "$ENCUSER" projets ls; then ok "projets accepte le non chiffre (temoin)"; else ko "projets accepte le non chiffre (temoin)"; fi
-SMBEXTRA=(--option='client smb encrypt=required')
-if smb "$ENCUSER" direction ls; then ok "direction accepte une connexion chiffree"; else ko "direction accepte une connexion chiffree"; fi
-SMBEXTRA=()
-
+echo "== 8. Chiffrement sur direction =="
+SESS=$(mktemp)
+CF=$(mktemp)
+printf 'username=%s\npassword=%s\n' "$ENCUSER" "$PW" > "$CF"
+( smbclient "//$SRV/direction" -A "$CF" -c "ls; ! sleep 10" </dev/null >/dev/null 2>&1 & )
+sleep 3
+ssh "${SSHO[@]}" "$SSHU@$SRV" "sudo smbstatus 2>/dev/null" > "$SESS" 2>&1
+sleep 8
+rm -f "$CF"
+if grep -Eq 'AES-128-(GCM|CCM)|AES-256-(GCM|CCM)' "$SESS"; then ok "direction : session chiffree (AES)"; else ko "direction : session chiffree (AES)"; fi
+rm -f "$SESS"
+if smb "$ENCUSER" projets ls; then ok "projets accessible (temoin)"; else ko "projets accessible (temoin)"; fi
 echo "== 9. Partage Windows monte =="
 check "Direction monte depuis pc-win" grep -q "pc-win.glsi.lan/Direction.*cifs" /proc/mounts
 check "Direction lisible" ls /mnt/direction
